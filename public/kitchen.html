@@ -6,24 +6,61 @@
     <title>QuickServe AI - Kitchen & Waiter Display (KDS)</title>
     <script src="/socket.io/socket.io.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
-        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #334155; padding-bottom: 14px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
-        .nav-links a { color: #60a5fa; font-size: 13px; margin-right: 14px; text-decoration: none; font-weight: bold; }
-        .bill-card { background: #1e1b4b; border: 2px solid #818cf8; border-radius: 12px; padding: 14px 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-        .ack-bill-btn { background: #22c55e; color: #052e16; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
-        .alert-card { background: #451a03; border: 2px solid #f59e0b; border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-        .dismiss-btn { background: #f59e0b; color: #0f172a; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
-        .card { background: #1e293b; border-radius: 12px; padding: 16px; border: 2px solid #334155; display: flex; flex-direction: column; justify-content: space-between; }
-        .card.preparing { border-color: #3b82f6; }
-        .card.ready { opacity: 0.6; border-color: #22c55e; }
-        .badge { background: #2563eb; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #1e293b 0%, #020617 75%); color: #f8fafc; margin: 0; padding: 20px; min-height: 100vh; overflow-x: hidden; }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(148,163,184,0.2); padding-bottom: 14px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .nav-links a { color: #38bdf8; font-size: 13px; margin-right: 14px; text-decoration: none; font-weight: 700; }
+        .live-badge { display: inline-flex; align-items: center; gap: 8px; color: #4ade80; font-weight: 700; background: rgba(74,222,128,0.1); padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(74,222,128,0.35); }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: livePulse 1.6s infinite; }
+
+        .bill-card {
+            background: linear-gradient(135deg, #1e1b4b, #312e81); border: 2px solid #818cf8; border-radius: 14px;
+            padding: 14px 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            animation: slideInTop 0.5s cubic-bezier(.16,1,.3,1) both, glowBill 2.2s infinite;
+        }
+        .ack-bill-btn { background: #22c55e; color: #052e16; border: none; padding: 11px 16px; border-radius: 10px; font-weight: 800; cursor: pointer; font-size: 13px; transition: transform 0.15s; }
+        .ack-bill-btn:hover { transform: scale(1.04); }
+
+        .alert-card {
+            background: linear-gradient(135deg, #451a03, #78350f); border: 2px solid #f59e0b; border-radius: 12px;
+            padding: 12px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+            animation: slideInTop 0.45s cubic-bezier(.16,1,.3,1) both;
+        }
+        .dismiss-btn { background: #f59e0b; color: #0f172a; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 800; cursor: pointer; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
+        .card {
+            background: rgba(30,41,59,0.92); border-radius: 16px; padding: 18px; border: 2px solid #334155;
+            display: flex; flex-direction: column; justify-content: space-between;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+            transition: transform 0.3s cubic-bezier(.22,1,.36,1), border-color 0.35s, box-shadow 0.35s, opacity 0.35s;
+        }
+        /* Opposing slide-in animations */
+        .card.enter-left { animation: opposingLeft 0.6s cubic-bezier(.16,1,.3,1) both; }
+        .card.enter-right { animation: opposingRight 0.6s cubic-bezier(.16,1,.3,1) both; }
+        .card:hover { transform: translateY(-4px); }
+        .card.preparing { border-color: #38bdf8; box-shadow: 0 0 24px rgba(56,189,248,0.22); }
+        .card.ready { opacity: 0.68; border-color: #22c55e; }
+
+        .badge { background: linear-gradient(135deg, #2563eb, #0284c7); padding: 4px 11px; border-radius: 8px; font-weight: 800; font-size: 13px; }
         ul { list-style: none; padding: 0; margin: 12px 0; }
-        li { padding: 8px 0; border-bottom: 1px solid #334155; font-size: 15px; }
-        .guest { font-size: 11px; background: #334155; padding: 2px 6px; border-radius: 4px; color: #93c5fd; }
-        .alt-note { display: block; margin-top: 4px; background: #fef3c7; color: #92400e; padding: 3px 8px; border-radius: 5px; font-size: 12px; font-weight: bold; }
-        .btn-prep { background: #2563eb; color: white; border: none; padding: 11px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 10px; font-size: 14px; }
-        .btn-ready { background: #16a34a; color: white; border: none; padding: 11px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 10px; font-size: 14px; }
+        li { padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,0.16); font-size: 15px; }
+        .guest { font-size: 11px; background: #334155; padding: 2px 7px; border-radius: 5px; color: #93c5fd; margin-left: 4px; }
+        .alt-note { display: block; margin-top: 5px; background: #fef3c7; color: #92400e; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+
+        .btn-prep, .btn-ready {
+            color: white; border: none; padding: 12px; border-radius: 10px; font-weight: 800; width: 100%;
+            cursor: pointer; margin-top: 12px; font-size: 14px; transition: transform 0.15s, filter 0.2s;
+        }
+        .btn-prep { background: linear-gradient(135deg, #2563eb, #0ea5e9); }
+        .btn-ready { background: linear-gradient(135deg, #16a34a, #22c55e); }
+        .btn-prep:active, .btn-ready:active { transform: scale(0.95); }
+
+        @keyframes opposingLeft { from { opacity: 0; transform: translateX(-70px) rotate(-2deg) scale(0.94); } to { opacity: 1; transform: translateX(0) rotate(0) scale(1); } }
+        @keyframes opposingRight { from { opacity: 0; transform: translateX(70px) rotate(2deg) scale(0.94); } to { opacity: 1; transform: translateX(0) rotate(0) scale(1); } }
+        @keyframes slideInTop { from { opacity: 0; transform: translateY(-28px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes glowBill { 0%, 100% { box-shadow: 0 0 0 rgba(129,140,248,0); } 50% { box-shadow: 0 0 22px rgba(129,140,248,0.45); } }
+        @keyframes livePulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,0.7); } 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
     </style>
 </head>
 <body>
@@ -35,7 +72,7 @@
                 <a href="/gate.html" style="color:#4ade80;">Watchman / Gateman Exit Screen &rarr;</a>
             </div>
         </div>
-        <div id="live-status" style="color:#4ade80; font-weight:bold;">● Live KDS & Bill Verification</div>
+        <div class="live-badge"><span class="dot"></span><span id="live-status">Live KDS & Bill Verification</span></div>
     </header>
 
     <div id="bills-container"></div>
@@ -48,8 +85,8 @@
         let alerts = [];
         let pendingBills = [];
 
-        socket.on('connect', () => { document.getElementById('live-status').textContent = '● Live KDS & Bill Verification'; });
-        socket.on('disconnect', () => { document.getElementById('live-status').textContent = '○ Reconnecting...'; });
+        socket.on('connect', () => { document.getElementById('live-status').textContent = 'Live KDS & Bill Verification'; });
+        socket.on('disconnect', () => { document.getElementById('live-status').textContent = 'Reconnecting...'; });
 
         socket.on('initial-orders', (data) => { orders = data || []; renderOrders(); });
         socket.on('new-kitchen-order', (order) => { orders.unshift(order); renderOrders(); });
@@ -72,12 +109,12 @@
             container.innerHTML = pendingBills.map(b => `
                 <div class="bill-card">
                     <div>
-                        <strong style="color:#a5b4fc; font-size:15px;">💳 Bill Clearance Request • Table ${b.table} (${b.guestName})</strong>
+                        <strong style="color:#c7d2fe; font-size:15px;">💳 Bill Clearance Request • Table ${b.table} (${b.guestName})</strong>
                         <div style="font-size:14px; margin-top:4px;">
                             Amount: <strong>₹${b.sessionTotal}</strong> via <strong>${b.finalPaymentMethod}</strong> • Requested at ${b.requestedAt}
                         </div>
                     </div>
-                    <button class="ack-bill-btn" onclick="acknowledgeBill('${b.billId}')">✅ Acknowledge Bill & Send Green Signal to Gate</button>
+                    <button class="ack-bill-btn" onclick="acknowledgeBill('${b.billId}')">✅ Verify Bill & Send Green Signal</button>
                 </div>
             `).join('');
         }
@@ -88,8 +125,8 @@
             container.innerHTML = alerts.map(a => `
                 <div class="alert-card">
                     <div>
-                        <strong style="color:#fbbf24;">🛎️ Table ${a.table} • Waiter Call</strong>
-                        <span style="font-size:12px; color:#cbd5e1; margin-left:8px;">(${a.guestName} at ${a.time})</span>
+                        <strong style="color:#fcd34d;">🛎️ Table ${a.table} • Waiter Call</strong>
+                        <span style="font-size:12px; color:#e2e8f0; margin-left:8px;">(${a.guestName} at ${a.time})</span>
                         <div style="font-size:14px; margin-top:4px;">${a.message}</div>
                     </div>
                     <button class="dismiss-btn" onclick="dismissAlert('${a.alertId}')">Acknowledge</button>
@@ -98,19 +135,20 @@
         }
 
         function renderOrders() {
-            document.getElementById('orders-grid').innerHTML = orders.map(o => {
+            document.getElementById('orders-grid').innerHTML = orders.map((o, idx) => {
                 const isPreparing = o.status === 'Preparing';
                 const isReady = o.status === 'Ready';
+                const sideClass = idx % 2 === 0 ? 'enter-left' : 'enter-right';
                 let actionHtml = '';
                 if (!isPreparing && !isReady) {
                     actionHtml = `<button class="btn-prep" onclick="setStatus('${o.orderId}', 'Preparing')">🔥 Start Preparing Dish</button>`;
                 } else if (isPreparing) {
                     actionHtml = `<button class="btn-ready" onclick="setStatus('${o.orderId}', 'Ready')">✅ Mark Order Ready</button>`;
                 } else {
-                    actionHtml = `<div style="color:#4ade80; text-align:center; font-weight:bold; margin-top:10px;">✓ Ready / Served</div>`;
+                    actionHtml = `<div style="color:#4ade80; text-align:center; font-weight:800; margin-top:12px;">✓ Ready / Served</div>`;
                 }
                 return `
-                    <div class="card ${isReady ? 'ready' : (isPreparing ? 'preparing' : '')}">
+                    <div class="card ${sideClass} ${isReady ? 'ready' : (isPreparing ? 'preparing' : '')}" style="animation-delay:${Math.min(idx * 0.06, 0.36)}s">
                         <div>
                             <div style="display:flex; justify-content:space-between; align-items:center;">
                                 <span class="badge">Table ${o.table}</span>
