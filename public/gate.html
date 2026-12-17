@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickServe AI - Watchman / Gateman Exit Monitor</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #020617; color: #f8fafc; margin: 0; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e293b; padding-bottom: 14px; margin-bottom: 20px; }
+        .signal-banner { border-radius: 18px; padding: 26px; text-align: center; margin-bottom: 24px; background: #1e293b; border: 3px solid #334155; transition: all 0.3s ease; }
+        .signal-banner.green-active { background: linear-gradient(135deg, #16a34a, #15803d); border-color: #86efac; box-shadow: 0 0 35px rgba(34, 197, 94, 0.5); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+        .pass-card { background: #052e16; border: 2px solid #22c55e; border-radius: 14px; padding: 16px; }
+        .pass-badge { background: #22c55e; color: #052e16; padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1 style="margin:0; font-size:22px;">🛡️ Watchman / Gateman Exit Monitor</h1>
+            <span style="font-size:13px; color:#94a3b8;">Displays Green Signal only after Waiter verifies customer's bill</span>
+        </div>
+        <div style="color:#4ade80; font-weight:bold;">● Live Gate Feed</div>
+    </header>
+
+    <div id="latest-signal" class="signal-banner">
+        <div style="font-size:48px; margin-bottom:8px;" id="signal-icon">⏳</div>
+        <h2 style="margin:0 0 6px;" id="signal-title">Standby • Monitoring Exit Gate</h2>
+        <p style="margin:0; font-size:15px; opacity:0.9;" id="signal-desc">
+            Waiting for waiter bill verification from dining tables...
+        </p>
+    </div>
+
+    <h3 style="margin-bottom:12px;">Verified Exit Passes (Cleared to Leave)</h3>
+    <div class="grid" id="passes-grid"></div>
+
+    <script>
+        const socket = io();
+        let clearances = [];
+
+        socket.on('gate-clearances-updated', (data) => { clearances = data || []; renderPasses(); });
+        socket.on('gate-green-signal', (pass) => {
+            const banner = document.getElementById('latest-signal');
+            banner.classList.add('green-active');
+            document.getElementById('signal-icon').textContent = '🟢';
+            document.getElementById('signal-title').textContent = `GREEN SIGNAL • TABLE ${pass.table} CLEARED TO EXIT`;
+            document.getElementById('signal-desc').innerHTML = `
+                Customer <strong>${pass.guestName}</strong> cleared <strong>₹${pass.amountPaid}</strong> (${pass.paymentMethod}) • Verified at ${pass.verifiedAt}
+            `;
+        });
+
+        function renderPasses() {
+            const grid = document.getElementById('passes-grid');
+            if (!clearances.length) { grid.innerHTML = '<div style="color:#64748b;">No verified exits yet.</div>'; return; }
+            grid.innerHTML = clearances.map(p => `
+                <div class="pass-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <strong style="font-size:18px;">Table ${p.table}</strong>
+                        <span class="pass-badge">🟢 CLEARED</span>
+                    </div>
+                    <div style="font-size:15px; font-weight:bold;">${p.guestName}</div>
+                    <div style="font-size:13px; color:#bbf7d0; margin-top:4px;">
+                        Bill Paid: <strong>₹${p.amountPaid}</strong> (${p.paymentMethod})<br>
+                        Pass ID: ${p.passId} • Verified: ${p.verifiedAt}
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
