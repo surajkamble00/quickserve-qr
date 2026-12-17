@@ -3,118 +3,801 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Contactless Dining Menu</title>
+    <title>QuickServe AI - Smart Table Menu</title>
     <script src="/socket.io/socket.io.js"></script>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #1e293b; }
-        .header { background: #0f172a; color: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
-        
-        /* Category Tabs */
-        .category-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 16px; }
-        .tab-btn { background: white; color: #334155; border: 1px solid #cbd5e1; padding: 10px 16px; border-radius: 20px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: 0.2s; }
-        .tab-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
+        :root { --primary: #2563eb; --dark: #0f172a; --bg: #f1f5f9; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; background: var(--bg); color: var(--dark); padding-bottom: 60px; }
+        .header { background: linear-gradient(135deg, #0f172a, #1e293b); color: white; padding: 18px; border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; }
+        .badge { background: #3b82f6; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .lock-badge { background: #334155; color: #93c5fd; padding: 3px 8px; border-radius: 6px; font-size: 11px; margin-left: 6px; }
+        .container { padding: 16px; max-width: 600px; margin: auto; }
 
-        /* Section Dividers */
-        .diet-header { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin: 14px 0 8px 0; display: flex; align-items: center; gap: 6px; }
-        .veg-dot { width: 10px; height: 10px; border: 1.5px solid #16a34a; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; }
-        .veg-dot::after { content: ''; width: 5px; height: 5px; background: #16a34a; border-radius: 50%; }
-        .nonveg-dot { width: 10px; height: 10px; border: 1.5px solid #dc2626; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; }
-        .nonveg-dot::after { content: ''; width: 5px; height: 5px; background: #dc2626; border-radius: 50%; }
+        .help-bar { margin-bottom: 16px; }
+        .help-btn { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.04); }
 
-        /* Menu Cards */
-        .menu-item { background: white; border-radius: 8px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-        .item-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
-        .btn-qty { padding: 6px 12px; margin: 0 4px; background: #e2e8f0; color: #0f172a; border-radius: 6px; border: none; cursor: pointer; font-weight: bold; }
-        
-        /* Cart & Checkout */
-        .cart-section { background: white; padding: 16px; border-radius: 12px; margin-top: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 6px; border: 1px solid #cbd5e1; }
-        .checkout-btn { width: 100%; padding: 12px; background: #16a34a; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
-        .hidden { display: none; }
-        .status-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; background: #fef3c7; color: #92400e; font-weight: bold; margin-top: 10px; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+        .modal-card { background: white; border-radius: 18px; padding: 22px; max-width: 400px; width: 100%; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .modal-card input, .modal-card select { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; margin: 10px 0 14px; }
+        .choice-btn { width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #e2e8f0; background: #f8fafc; text-align: left; cursor: pointer; margin-bottom: 10px; }
+        .choice-btn:hover { border-color: #2563eb; background: #eff6ff; }
+
+        .ai-box { background: linear-gradient(135deg, #eff6ff, #e0e7ff); border: 1px solid #bfdbfe; border-radius: 14px; padding: 14px; margin-bottom: 18px; }
+        .ai-input-row { display: flex; gap: 8px; margin-top: 8px; }
+        .ai-input-row input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #93c5fd; font-size: 14px; }
+        .ai-btn { background: #4f46e5; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .ai-reply { margin-top: 10px; font-size: 14px; background: white; padding: 10px; border-radius: 8px; color: #1e1b4b; line-height: 1.4; }
+
+        .menu-card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+        .menu-top { display: flex; justify-content: space-between; align-items: center; }
+        .veg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+        .qty-controls { display: flex; align-items: center; gap: 8px; }
+        .qty-btn { background: #e2e8f0; border: none; width: 32px; height: 32px; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .qty-btn.add { background: var(--primary); color: white; }
+        .alt-input { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 8px 10px; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 12px; background: #f8fafc; color: #334155; }
+
+        .section-box { background: white; border-radius: 16px; padding: 16px; margin-top: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .cart-item { display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+        .guest-tag { background: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-left: 6px; }
+        .note-tag { display: block; font-size: 12px; color: #b45309; background: #fef3c7; padding: 2px 8px; border-radius: 4px; margin-top: 4px; }
+        select { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; font-size: 15px; border: 1px solid #cbd5e1; background: #f8fafc; }
+
+        .bill-filter-bar { display: flex; background: #f1f5f9; padding: 4px; border-radius: 10px; margin: 10px 0; gap: 4px; }
+        .filter-pill { flex: 1; padding: 8px 4px; border: none; border-radius: 7px; font-size: 11px; font-weight: bold; cursor: pointer; background: transparent; color: #64748b; }
+        .filter-pill.active { background: white; color: #0f172a; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+        .split-summary-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; margin-top: 8px; font-size: 13px; line-height: 1.5; }
+
+        .order-btn { width: 100%; padding: 14px; margin-top: 14px; border-radius: 12px; font-size: 16px; font-weight: bold; background: linear-gradient(135deg, #16a34a, #15803d); color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3); }
+        .order-btn.sending { background: #eab308; color: #0f172a; }
+        .order-btn.sent { background: #0f172a; color: #4ade80; }
+
+        .end-btn { width: 100%; padding: 14px; margin-top: 14px; border-radius: 12px; font-size: 15px; font-weight: bold; background: #dc2626; color: white; border: none; cursor: pointer; }
+
+        .history-card { margin-top: 12px; padding: 14px; border-radius: 12px; background: #fffbeb; border: 2px solid #f59e0b; color: #78350f; }
+        .history-card.preparing { background: #eff6ff; border-color: #3b82f6; color: #1e3a8a; }
+        .history-card.ready { background: #f0fdf4; border-color: #22c55e; color: #14532d; }
+        .status-pill { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; background: #fef3c7; color: #92400e; }
+        .history-card.preparing .status-pill { background: #dbeafe; color: #1d4ed8; }
+        .history-card.ready .status-pill { background: #dcfce7; color: #166534; }
+
+        .green-pass-box { background: linear-gradient(135deg, #16a34a, #15803d); color: white; border-radius: 18px; padding: 20px; text-align: center; box-shadow: 0 10px 25px rgba(22, 163, 74, 0.35); margin-top: 16px; }
+        .pending-verify-box { background: #fef3c7; border: 2px solid #f59e0b; color: #92400e; border-radius: 16px; padding: 18px; text-align: center; margin-top: 16px; }
+
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(100px); background: #0f172a; color: #4ade80; padding: 12px 20px; border-radius: 30px; font-weight: bold; font-size: 14px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); transition: transform 0.3s ease; z-index: 999; text-align: center; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+    
+        .dish-thumb { width: 82px; height: 82px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: #e2e8f0; border: 1px solid #cbd5e1; }
+        .ar-btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 5px 10px; border-radius: 8px; border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8; font-size: 11px; font-weight: bold; cursor: pointer; }
+        .ar-btn:hover { background: #dbeafe; }
+        model-viewer { width: 100%; height: 300px; background: radial-gradient(circle, #f8fafc, #e2e8f0); border-radius: 14px; margin: 10px 0; }
+        .ar-launch-btn { width: 100%; padding: 13px; border-radius: 12px; border: none; background: linear-gradient(135deg, #2563eb, #4f46e5); color: white; font-weight: bold; font-size: 15px; cursor: pointer; margin-top: 6px; }
+
     </style>
 </head>
 <body>
 
-    <div class="header">
-        <h2 style="margin: 0;">Table <span id="table-number">1</span> Menu</h2>
-        <p style="margin: 4px 0 0 0; opacity: 0.8;">Choose a category to browse dishes</p>
-    </div>
-
-    <!-- Category Navigation -->
-    <div class="category-tabs" id="category-tabs"></div>
-
-    <!-- Dynamic Menu List -->
-    <div id="menu-list"></div>
-
-    <div class="cart-section">
-        <h3>Your Order</h3>
-        <ul id="cart-items" style="padding-left: 20px;"></ul>
-        <p><strong>Total: ₹<span id="cart-total">0</span></strong></p>
-
-        <label for="payment-method"><strong>Payment Option:</strong></label>
-        <select id="payment-method">
-            <option value="Cash at Counter">Cash (Pay at Counter)</option>
-            <option value="Online / UPI">Online (UPI / Card)</option>
-        </select>
-
-        <button id="order-btn" class="checkout-btn" onclick="submitOrder()">Place Order</button>
+<!-- 1. Initial Locked Cart Mode Selection Modal -->
+<div id="setup-modal" class="modal-overlay">
+    <div class="modal-card">
+        <h2 style="margin:0 0 6px;">Welcome to Table <span class="tbl-num">1</span></h2>
+        <p style="margin:0; font-size:13px; color:#64748b;">Choose your cart mode for this dining session (locked until dinner ends):</p>
+        <input type="text" id="guest-name-input" placeholder="Enter Your Name (e.g., Suraj)">
         
-        <div id="order-status-box" class="hidden">
-            <div class="status-badge" id="order-status-text">Status: Order Sent to Kitchen</div>
+        <button type="button" class="choice-btn" onclick="completeSetup('shared')">
+            <div style="font-weight:bold; font-size:15px; color:#1e40af;">🤝 Shared Table Cart (Group)</div>
+            <div style="font-size:12px; color:#475569; margin-top:3px;">Sync with Table <span class="tbl-num">1</span>, pay only what you took, split equally, or pay the full bill.</div>
+        </button>
+
+        <button type="button" class="choice-btn" onclick="completeSetup('solo')">
+            <div style="font-weight:bold; font-size:15px; color:#0f172a;">👤 Order Alone (Solo Cart)</div>
+            <div style="font-size:12px; color:#475569; margin-top:3px;">Private cart just for you. Cannot be switched once selected.</div>
+        </button>
+    </div>
+</div>
+
+<!-- 2. Call Waiter Modal -->
+<div id="help-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-card">
+        <h3 style="margin:0 0 6px;">🛎️ Call Waiter to Table <span class="tbl-num">1</span></h3>
+        <p style="margin:0; font-size:13px; color:#64748b;">Need water, cutlery, or bill assistance? Send an instant alert:</p>
+        <input type="text" id="help-note-input" placeholder="Optional note (e.g., Need water / Ready to pay cash)...">
+        <button type="button" class="order-btn" style="margin-top:4px;" onclick="submitHelpCall()">Call Waiter Now</button>
+        <button type="button" style="width:100%; padding:10px; margin-top:8px; border:none; background:transparent; color:#64748b; cursor:pointer;" onclick="document.getElementById('help-modal').style.display='none'">Cancel</button>
+    </div>
+</div>
+
+<!-- 3. End Dinner / Settle Bill Modal -->
+<div id="end-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-card">
+        <h3 style="margin:0 0 6px;">🏁 End Dinner & Request Exit Pass</h3>
+        <p style="margin:0 0 10px; font-size:13px; color:#64748b;" id="end-modal-scope-desc">Table <span class="tbl-num">1</span> Settlement:</p>
+        <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:12px;">
+            <div id="end-modal-items-breakdown" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
+            <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:bold; color:#0f172a; border-top:1px solid #e2e8f0; padding-top:8px;">
+                <span>Your Amount to Clear:</span>
+                <span>₹<span id="summary-total">0</span></span>
+            </div>
+        </div>
+        <label style="font-size:13px; font-weight:bold;">How are you paying at the end?</label>
+        <select id="final-payment-method">
+            <option value="Offline Cash at End">💵 Offline Cash (Waiter Collects)</option>
+            <option value="Online / UPI at End">📱 Online / UPI Payment</option>
+        </select>
+        <button type="button" class="end-btn" onclick="submitBillSettlement()">Submit Payment for Waiter Verification</button>
+        <button type="button" style="width:100%; padding:10px; margin-top:8px; border:none; background:transparent; color:#64748b; cursor:pointer;" onclick="document.getElementById('end-modal').style.display='none'">Continue Dining</button>
+    </div>
+</div>
+
+
+<!-- 4. 3D & Augmented Reality Dish Preview Modal -->
+<div id="ar-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-card" style="max-width:430px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;" id="ar-dish-title">🥽 3D & AR Dish Preview</h3>
+            <button type="button" style="border:none; background:#f1f5f9; border-radius:8px; padding:6px 10px; font-weight:bold; cursor:pointer;" onclick="closeARModal()">✕</button>
+        </div>
+        <p style="margin:6px 0 0; font-size:12px; color:#64748b;" id="ar-dish-desc">Drag to rotate in 360° 3D, or tap below to place it on your table in Augmented Reality.</p>
+        
+        <model-viewer id="dish-model-viewer"
+            src=""
+            poster=""
+            alt="3D Dish Model"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            camera-controls
+            auto-rotate
+            shadow-intensity="1">
+            <button slot="ar-button" class="ar-launch-btn">📱 Project Dish on Your Table (AR Camera)</button>
+        </model-viewer>
+
+        <div style="font-size:11px; color:#64748b; text-align:center; margin-top:4px;">
+            Works on iPhone (Safari AR Quick Look) & Android (Chrome AR). On laptop, drag to inspect in 360° 3D.
         </div>
     </div>
+</div>
 
-    <script>
-        const socket = io();
-        const urlParams = new URLSearchParams(window.location.search);
-        const tableId = urlParams.get('table') || '1';
-        document.getElementById('table-number').textContent = tableId;
+<div class="header">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0;">QuickServe AI</h2>
+        <span class="badge">Table <span class="tbl-num">1</span> • <span id="conn-status">Live Sync</span></span>
+    </div>
+    <p style="margin:6px 0 0; font-size:13px; opacity:0.9;">
+        Diner: <strong id="guest-display">Guest</strong>
+        <span class="lock-badge">🔒 <span id="mode-display">Locked Mode</span></span>
+    </p>
+</div>
 
-        const categories = [
-            "Starters",
-            "Refreshments, Juices & Alcohols",
-            "Main Cuisine",
-            "Breads"
-        ];
+<div class="container">
+    <div class="help-bar">
+        <button type="button" class="help-btn" onclick="document.getElementById('help-modal').style.display='flex'">🛎️ Call Waiter</button>
+    </div>
 
-        const menuItems = [
-            // Starters
-            { id: 101, name: "Paneer Tikka", price: 220, category: "Starters", type: "veg" },
-            { id: 102, name: "Crispy Baby Corn", price: 180, category: "Starters", type: "veg" },
-            { id: 103, name: "Veg Manchurian Dry", price: 170, category: "Starters", type: "veg" },
-            { id: 104, name: "Chicken Tandoori (Half)", price: 280, category: "Starters", type: "non-veg" },
-            { id: 105, name: "Chilli Chicken", price: 250, category: "Starters", type: "non-veg" },
-            { id: 106, name: "Fish Fingers", price: 290, category: "Starters", type: "non-veg" },
+    <div class="ai-box">
+        <div style="font-weight:bold; color:#3730a3; font-size:14px;">✨ Ask AI Smart Waiter</div>
+        <div class="ai-input-row">
+            <input type="text" id="ai-prompt" placeholder="e.g. Suggest a drink with my cart or spicy veg food...">
+            <button type="button" class="ai-btn" onclick="askAI()">Ask</button>
+        </div>
+        <div id="ai-reply" class="ai-reply">Hi! Add dishes with custom alterations right below each item, or ask me for meal pairings!</div>
+    </div>
 
-            // Refreshments, Juices & Alcohols
-            { id: 201, name: "Fresh Lime Soda", price: 70, category: "Refreshments, Juices & Alcohols", type: "veg" },
-            { id: 202, name: "Watermelon Fresh Juice", price: 90, category: "Refreshments, Juices & Alcohols", type: "veg" },
-            { id: 203, name: "Virgin Mojito", price: 120, category: "Refreshments, Juices & Alcohols", type: "veg" },
-            { id: 204, name: "Cold Coffee with Ice Cream", price: 130, category: "Refreshments, Juices & Alcohols", type: "veg" },
-            { id: 205, name: "Draught Beer (Pint)", price: 210, category: "Refreshments, Juices & Alcohols", type: "veg" },
-            { id: 206, name: "Classic Whiskey Peg (60ml)", price: 260, category: "Refreshments, Juices & Alcohols", type: "veg" },
+    <div id="cart-lock-banner" style="display:none; background:#fef2f2; border:2px solid #ef4444; color:#991b1b; padding:14px; border-radius:12px; margin-bottom:14px; font-size:13px; font-weight:bold;">
+        🔒 Cart Locked: Previous bill is awaiting Waiter acknowledgment. You cannot add items until the waiter verifies the pending bill.
+    </div>
+    <h3 style="margin-bottom:10px;">Interactive Menu & Dish Alterations</h3>
+    <div id="menu-container"></div>
 
-            // Main Cuisine
-            { id: 301, name: "Paneer Butter Masala", price: 260, category: "Main Cuisine", type: "veg" },
-            { id: 302, name: "Dal Tadka", price: 180, category: "Main Cuisine", type: "veg" },
-            { id: 303, name: "Veg Dum Biryani", price: 230, category: "Main Cuisine", type: "veg" },
-            { id: 304, name: "Butter Chicken", price: 320, category: "Main Cuisine", type: "non-veg" },
-            { id: 305, name: "Mutton Rogan Josh", price: 380, category: "Main Cuisine", type: "non-veg" },
-            { id: 306, name: "Hyderabadi Chicken Biryani", price: 290, category: "Main Cuisine", type: "non-veg" },
+    <!-- Active Cart -->
+    <div class="section-box" id="cart-section">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;" id="cart-title">Your Cart</h3>
+            <span style="font-size:12px; color:#64748b;" id="cart-subtitle">Locked for this session</span>
+        </div>
 
-            // Breads
-            { id: 401, name: "Tandoori Roti", price: 35, category: "Breads", type: "veg" },
-            { id: 402, name: "Butter Naan", price: 55, category: "Breads", type: "veg" },
-            { id: 403, name: "Garlic Cheese Naan", price: 85, category: "Breads", type: "veg" },
-            { id: 404, name: "Lachha Paratha", price: 60, category: "Breads", type: "veg" },
-            { id: 405, name: "Chicken Keema Naan", price: 120, category: "Breads", type: "non-veg" }
-        ];
+        <!-- 3-Way Shared Bill Mode Toggle -->
+        <div id="shared-bill-toggle" class="bill-filter-bar" style="display:none;">
+            <button type="button" id="btn-my-bill" class="filter-pill active" onclick="setBillScope('mine')">👤 What I Took Only</button>
+            <button type="button" id="btn-equal-bill" class="filter-pill" onclick="setBillScope('equal')">➗ Equal Split</button>
+            <button type="button" id="btn-all-bill" class="filter-pill" onclick="setBillScope('all')">🤝 Full Table Bill</button>
+        </div>
 
-        let activeCategory = categories[0];
-        let cart = {};
+        <div id="cart-list" style="margin:10px 0;"></div>
+        
+        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:16px; margin-top:10px;">
+            <span id="total-label">Your Payable Total:</span>
+            <span>₹<span id="total-amount">0</span></span>
+        </div>
+        <div id="split-preview" class="split-summary-box" style="display:none;"></div>
 
-        function renderTabs() {
-            const tabsEl = document.getElementById('category-tabs');
-            tabsEl.innerHTML = categories.map(cat => `
-                <button class="tab-btn
+        <select id="payment-option">
+            <option value="Cash at End of Dinner">💵 Cash at End of Dinner</option>
+            <option value="Online / UPI">📱 Pay Online (UPI / Card)</option>
+        </select>
+
+        <button type="button" id="send-order-btn" class="order-btn" onclick="placeOrder()">Send Order to Kitchen</button>
+    </div>
+
+    <!-- Current Dinner Session Orders -->
+    <div class="section-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">Current Dinner Orders</h3>
+            <span style="font-size:12px; color:#16a34a; font-weight:bold;">● Live Kitchen Status</span>
+        </div>
+        <p style="font-size:12px; color:#64748b; margin:4px 0 10px;">Live status: Order Received &rarr; Preparing &rarr; Ready.</p>
+        <div id="session-orders-list">
+            <div style="color:#94a3b8; font-size:13px;">No dishes ordered yet in this session.</div>
+        </div>
+
+        <div id="green-pass-banner"></div>
+
+        <div id="exit-clearance-area">
+            <button type="button" class="end-btn" onclick="openEndModal()">🏁 End Dinner & Clear Bill</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">✓ Updated!</div>
+
+<script>
+    const socket = io();
+    const params = new URLSearchParams(window.location.search);
+    const tableId = String(params.get('table') || '1').trim();
+    document.querySelectorAll('.tbl-num').forEach(el => el.textContent = tableId);
+
+    // Unique per-device ID so two phones with the same or different names never collide
+    let deviceId = sessionStorage.getItem('deviceId');
+    if (!deviceId) {
+        deviceId = 'DEV-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+        sessionStorage.setItem('deviceId', deviceId);
+    }
+
+    let guestName = sessionStorage.getItem('guestName') || '';
+    let orderMode = sessionStorage.getItem('orderMode') || '';
+    let clientSessionId = sessionStorage.getItem('clientSessionId') || '';
+    let billScope = 'mine'; // 'mine' | 'equal' | 'all'
+    let billClearedState = false;
+    let isCartLocked = false;
+
+    let menuData = [];
+    let sharedCart = [];
+    let tableDiners = []; // [ { deviceId, name } ]
+    let soloCart = [];
+    let sessionOrders = [];
+
+    if (guestName && orderMode) {
+        document.getElementById('setup-modal').style.display = 'none';
+        applyLockedSessionUI();
+    }
+
+    function completeSetup(selectedMode) {
+        const inputVal = document.getElementById('guest-name-input').value.trim();
+        guestName = inputVal || ('Guest-' + Math.floor(10 + Math.random() * 90));
+        orderMode = selectedMode;
+        if (!clientSessionId) {
+            clientSessionId = 'SOLO-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+        }
+
+        sessionStorage.setItem('guestName', guestName);
+        sessionStorage.setItem('orderMode', orderMode);
+        sessionStorage.setItem('clientSessionId', clientSessionId);
+
+        document.getElementById('setup-modal').style.display = 'none';
+        applyLockedSessionUI();
+        socket.emit('join-table', { tableId, mode: orderMode, clientSessionId, guestName, deviceId });
+    }
+
+    function applyLockedSessionUI() {
+        document.getElementById('guest-display').textContent = guestName;
+        document.getElementById('mode-display').textContent = orderMode === 'shared' ? 'Shared Table Cart' : 'Solo Order';
+        document.getElementById('cart-title').textContent = orderMode === 'shared' ? 'Shared Table Cart' : 'Your Solo Cart';
+        document.getElementById('cart-subtitle').textContent = orderMode === 'shared' ? 'Synced across Table ' + tableId : 'Private cart';
+        document.getElementById('shared-bill-toggle').style.display = orderMode === 'shared' ? 'flex' : 'none';
+        renderCart();
+        renderSessionOrders();
+    }
+
+    function setBillScope(scope) {
+        billScope = scope;
+        document.getElementById('btn-my-bill').classList.toggle('active', scope === 'mine');
+        document.getElementById('btn-equal-bill').classList.toggle('active', scope === 'equal');
+        document.getElementById('btn-all-bill').classList.toggle('active', scope === 'all');
+        renderCart();
+        renderSessionOrders();
+    }
+
+    socket.on('connect', () => {
+        document.getElementById('conn-status').textContent = 'Live Sync';
+        if (orderMode) {
+            socket.emit('join-table', { tableId, mode: orderMode, clientSessionId, guestName, deviceId });
+        }
+    });
+
+    socket.on('session-assigned', ({ sessionId }) => {
+        if (sessionId && sessionId !== clientSessionId) {
+            clientSessionId = sessionId;
+            sessionStorage.setItem('clientSessionId', clientSessionId);
+            socket.emit('join-table', { tableId, mode: orderMode, clientSessionId, guestName, deviceId });
+        }
+    });
+
+    fetch('/api/menu').then(r => r.json()).then(data => {
+        menuData = data;
+        renderMenu();
+        renderCart();
+    });
+
+    function getActiveCart() {
+        return orderMode === 'shared' ? sharedCart : soloCart;
+    }
+
+    function renderMenu() {
+        const container = document.getElementById('menu-container');
+        const activeCart = getActiveCart();
+        container.innerHTML = menuData.map(item => {
+            const myItems = activeCart.filter(c => c.id === item.id && c.deviceId === deviceId);
+            const myQty = myItems.reduce((sum, i) => sum + i.qty, 0);
+            return `
+                <div class="menu-card">
+                    <div class="menu-top" style="gap:12px;">
+                        <img class="dish-thumb" src="${item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80'}" alt="${item.name}" loading="lazy">
+                        <div style="flex:1; padding-right:4px;">
+                            <div style="font-weight:bold; font-size:15px;">
+                                <span class="veg-dot" style="background:${item.veg ? '#16a34a' : '#dc2626'}"></span>
+                                ${item.name}
+                            </div>
+                            <div style="font-size:12px; color:#64748b; margin:4px 0;">${item.desc}</div>
+                            <div style="font-weight:bold; color:#0f172a;">₹${item.price} <span style="font-weight:normal; font-size:11px; color:#64748b;">• ~${item.prepMins} mins</span></div>
+                            <button type="button" class="ar-btn" onclick="openARModal(${item.id})">🥽 View in 3D / AR</button>
+                        </div>
+                        <div class="qty-controls">
+                            <button type="button" class="qty-btn" style="${isCartLocked ? "opacity:0.45;" : ""}" onclick="updateItem(${item.id}, -1)">-</button>
+                            <strong>${myQty}</strong>
+                            <button type="button" class="qty-btn add" style="${isCartLocked ? "background:#94a3b8;" : ""}" onclick="updateItem(${item.id}, 1)">+</button>
+                        </div>
+                    </div>
+                    <input type="text" class="alt-input" id="note-${item.id}" ${isCartLocked ? "disabled" : ""} placeholder="✏️ Dish Alteration (e.g., Extra spicy, no onion, less salt)...">
+                </div>
+            `;
+        }).join('');
+    }
+
+    function startFreshRoundIfPreviouslyCleared() {
+        if (billClearedState) {
+            billClearedState = false;
+            clientSessionId = 'SOLO-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+            sessionStorage.setItem('clientSessionId', clientSessionId);
+            sessionOrders = [];
+            renderSessionOrders();
+            document.getElementById('exit-clearance-area').innerHTML = `
+                <button type="button" class="end-btn" onclick="openEndModal()">🏁 End Dinner & Clear Bill</button>
+            `;
+        }
+    }
+
+    function showLockWarningOnScreen() {
+        const banner = document.getElementById("cart-lock-banner");
+        banner.style.display = "block";
+        banner.style.background = "#fee2e2";
+        banner.style.borderColor = "#dc2626";
+        banner.innerHTML = "⚠️ <strong>Action Blocked:</strong> You must clear the previous bill and wait for Waiter verification before adding new items to the cart!";
+        banner.scrollIntoView({ behavior: "smooth", block: "center" });
+        showToast("⚠️ Clear previous bill & wait for Waiter approval first!");
+    }
+
+    function updateItem(id, delta) {
+        if (isCartLocked) {
+            showLockWarningOnScreen();
+            return;
+        }
+        const item = menuData.find(m => m.id === id);
+        if (!item) return;
+
+        if (delta > 0) {
+            startFreshRoundIfPreviouslyCleared();
+        }
+
+        const noteEl = document.getElementById(`note-${id}`);
+        const note = noteEl ? noteEl.value.trim() : '';
+
+        if (orderMode === 'shared') {
+            socket.emit('update-shared-cart', { tableId, item, delta, guestName, deviceId, note });
+        } else {
+            let idx = soloCart.findIndex(i => i.id === item.id && (i.note || '') === note);
+            if (idx === -1 && delta < 0) idx = soloCart.findIndex(i => i.id === item.id);
+            if (idx > -1) {
+                soloCart[idx].qty += delta;
+                if (soloCart[idx].qty <= 0) soloCart.splice(idx, 1);
+            } else if (delta > 0) {
+                soloCart.push({ ...item, qty: 1, addedBy: guestName, deviceId, note });
+            }
+            renderMenu();
+            renderCart();
+        }
+    }
+
+    socket.on('shared-cart-updated', (payload) => {
+        if (Array.isArray(payload)) {
+            sharedCart = payload;
+        } else {
+            sharedCart = payload.cart || [];
+            tableDiners = payload.diners || [];
+        }
+        if (orderMode === 'shared') {
+            renderMenu();
+            renderCart();
+        }
+    });
+
+    function getActiveTableDiners() {
+        const map = new Map();
+        tableDiners.forEach(d => map.set(d.deviceId, d.name));
+        map.set(deviceId, guestName);
+        return Array.from(map.entries()).map(([id, name]) => ({ deviceId: id, name }));
+    }
+
+    function renderCart() {
+        const list = document.getElementById('cart-list');
+        const splitBox = document.getElementById('split-preview');
+        const fullCart = getActiveCart();
+
+        // In "What I Took Only" mode, show ONLY items added by this specific deviceId
+        const visibleCart = (orderMode === 'shared' && billScope === 'mine')
+            ? fullCart.filter(i => i.deviceId === deviceId)
+            : fullCart;
+
+        if (visibleCart.length === 0) {
+            list.innerHTML = `<div style="color:#94a3b8; font-size:13px;">${orderMode === 'shared' && billScope === 'mine' ? 'You have not added any items yet on this device.' : 'Cart is empty. Add items above!'}</div>`;
+            document.getElementById('total-amount').textContent = '0';
+            splitBox.style.display = 'none';
+            return;
+        }
+
+        list.innerHTML = visibleCart.map(item => {
+            const sub = item.price * item.qty;
+            const isMe = item.deviceId === deviceId;
+            return `
+                <div class="cart-item">
+                    <div>
+                        <strong>${item.qty}x ${item.name}</strong>
+                        <span class="guest-tag">${item.addedBy}${isMe ? ' (You)' : ''}</span>
+                        ${item.note ? `<span class="note-tag">✏️ Alteration: ${item.note}</span>` : ''}
+                    </div>
+                    <strong>₹${sub}</strong>
+                </div>
+            `;
+        }).join('');
+
+        const fullTableTotal = fullCart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+        const myItemsTotal = fullCart.filter(i => i.deviceId === deviceId).reduce((sum, i) => sum + (i.price * i.qty), 0);
+        const activeDiners = getActiveTableDiners(fullCart);
+        const dinerCount = Math.max(1, activeDiners.length);
+        const equalSharePerPerson = Math.ceil(fullTableTotal / dinerCount);
+
+        if (orderMode === 'solo') {
+            document.getElementById('total-label').textContent = 'Your Solo Total:';
+            document.getElementById('total-amount').textContent = fullTableTotal;
+            splitBox.style.display = 'none';
+        } else if (billScope === 'mine') {
+            document.getElementById('total-label').textContent = `${guestName}'s Items Only:`;
+            document.getElementById('total-amount').textContent = myItemsTotal;
+            splitBox.style.display = 'block';
+            splitBox.innerHTML = `Your Items: <strong>₹${myItemsTotal}</strong> • Full Shared Cart Total: <strong>₹${fullTableTotal}</strong>`;
+        } else if (billScope === 'equal') {
+            document.getElementById('total-label').textContent = `Equal Split (${dinerCount} Devices):`;
+            document.getElementById('total-amount').textContent = equalSharePerPerson;
+            splitBox.style.display = 'block';
+            splitBox.innerHTML = `<strong>Equal Split:</strong> ₹${fullTableTotal} ÷ ${dinerCount} diners (${activeDiners.map(d => d.name).join(', ')}) = <strong>₹${equalSharePerPerson} each</strong>`;
+        } else {
+            document.getElementById('total-label').textContent = 'Full Shared Table Total:';
+            document.getElementById('total-amount').textContent = fullTableTotal;
+            const breakdown = activeDiners.map(d => {
+                const amt = fullCart.filter(i => i.deviceId === d.deviceId).reduce((s, i) => s + i.price * i.qty, 0);
+                return `${d.name}: ₹${amt}`;
+            }).join(' | ');
+            splitBox.style.display = 'block';
+            splitBox.innerHTML = `<strong>Per-Diner Breakdown:</strong> ${breakdown}`;
+        }
+    }
+
+    async function askAI() {
+        const input = document.getElementById('ai-prompt');
+        const replyBox = document.getElementById('ai-reply');
+        const promptText = input.value.trim() || "Recommend something to pair with our current cart!";
+        replyBox.textContent = "🤖 Thinking...";
+        input.value = '';
+
+        try {
+            const res = await fetch('/api/ai-assistant', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userPrompt: promptText, currentCart: getActiveCart() })
+            });
+            const data = await res.json();
+            replyBox.textContent = "🤖 " + data.reply;
+        } catch (err) {
+            replyBox.textContent = "🤖 Chef's Tip: Try Paneer Tikka Pizza (₹299) with Mango Mint Mojito (₹119)!";
+        }
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3200);
+    }
+
+    function placeOrder() {
+        if (isCartLocked) {
+            return alert("🔒 Cannot place order! Please wait for the waiter to acknowledge the previous bill first.");
+        }
+        const fullCart = getActiveCart();
+        const itemsToOrder = (orderMode === 'shared' && billScope === 'mine')
+            ? fullCart.filter(i => i.deviceId === deviceId)
+            : fullCart;
+
+        if (itemsToOrder.length === 0) return alert("Add items to your cart first!");
+
+        startFreshRoundIfPreviouslyCleared();
+
+        const btn = document.getElementById('send-order-btn');
+        btn.classList.add('sending');
+        btn.textContent = "⏳ Sending Order to Kitchen...";
+
+        let splitType = 'Full Shared Bill';
+        if (orderMode === 'shared') {
+            if (billScope === 'mine') splitType = 'My Items Only';
+            else if (billScope === 'equal') splitType = 'Equal Split Share';
+        }
+        const paymentMethod = document.getElementById('payment-option').value;
+
+        socket.emit('place-table-order', {
+            tableId,
+            sessionId: clientSessionId,
+            mode: orderMode,
+            items: itemsToOrder,
+            guestName,
+            deviceId,
+            splitType,
+            paymentMethod
+        });
+
+        if (orderMode === 'solo') {
+            soloCart = [];
+            renderMenu();
+            renderCart();
+        }
+
+        setTimeout(() => {
+            btn.classList.remove('sending');
+            btn.classList.add('sent');
+            btn.textContent = "✓ Order Sent to Kitchen!";
+            showToast("✓ Order Sent to Kitchen!");
+            setTimeout(() => {
+                btn.classList.remove('sent');
+                btn.textContent = "Send Order to Kitchen";
+            }, 2200);
+        }, 300);
+    }
+
+    function renderSessionOrders() {
+        const container = document.getElementById('session-orders-list');
+        if (!sessionOrders || sessionOrders.length === 0) {
+            container.innerHTML = '<div style="color:#94a3b8; font-size:13px;">No active orders in current round.</div>';
+            return;
+        }
+
+        container.innerHTML = sessionOrders.map(order => {
+            const isReady = order.status === 'Ready';
+            const isPreparing = order.status === 'Preparing';
+            const stateClass = isReady ? 'ready' : (isPreparing ? 'preparing' : '');
+            const statusLabel = isReady ? '✅ Ready to Serve!' : (isPreparing ? '👨‍🍳 Preparing Dish...' : '📥 Order Received');
+
+            // Filter displayed items per device when in "What I Took Only" mode
+            const myItemsInOrder = (order.items || []).filter(i => i.deviceId === deviceId);
+            const displayItems = (orderMode === 'shared' && billScope === 'mine') ? myItemsInOrder : (order.items || []);
+            if (displayItems.length === 0) return '';
+
+            const displayTotal = displayItems.reduce((s, i) => s + (i.price * i.qty), 0);
+            const itemsSummary = displayItems.map(i => `${i.qty}x ${i.name} (${i.addedBy})${i.note ? ` [${i.note}]` : ''}`).join(', ');
+
+            return `
+                <div class="history-card ${stateClass}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <strong>#${order.orderId}</strong>
+                        <span class="status-pill">${statusLabel}</span>
+                    </div>
+                    <div style="font-size:13px; margin-bottom:6px;">${itemsSummary}</div>
+                    <div style="font-size:12px; opacity:0.9;">
+                        ${orderMode === 'shared' && billScope === 'mine' ? 'Your Share:' : 'Order Total:'} <strong>₹${displayTotal}</strong> • ${order.paymentStatus}
+                    </div>
+                </div>
+            `;
+        }).join('') || '<div style="color:#94a3b8; font-size:13px;">No items ordered by your device yet.</div>';
+    }
+
+    socket.on('session-orders-updated', (orders) => {
+        sessionOrders = orders || [];
+        renderSessionOrders();
+    });
+
+    socket.on('order-status-changed', (updatedOrder) => {
+        if (updatedOrder.sessionId === clientSessionId) {
+            const idx = sessionOrders.findIndex(o => o.orderId === updatedOrder.orderId);
+            if (idx > -1) sessionOrders[idx] = updatedOrder;
+            renderSessionOrders();
+            showToast(`Order #${updatedOrder.orderId}: ${updatedOrder.status}`);
+        }
+    });
+
+    function submitHelpCall() {
+        const message = document.getElementById('help-note-input').value.trim();
+        socket.emit('call-staff', { tableId, guestName, target: 'Waiter', message });
+        document.getElementById('help-modal').style.display = 'none';
+        showToast('✓ Waiter has been called to Table ' + tableId + '!');
+    }
+
+    // Item-level settlement calculation across ALL orders in the active session
+    function computeSettlementForDevice() {
+        const unpaidOrders = sessionOrders.filter(o => !o.billCleared && !(o.paymentStatus || "").startsWith("Verified Paid"));
+        const allItems = unpaidOrders.flatMap(o => o.items || []);
+        const fullSessionTotal = allItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
+        const myItems = allItems.filter(i => i.deviceId === deviceId);
+        const myTotal = myItems.reduce((sum, i) => sum + (i.price * i.qty), 0);
+
+        const activeDiners = getActiveTableDiners(sharedCart);
+        const dinerCount = Math.max(1, activeDiners.length);
+        const equalShare = Math.ceil(fullSessionTotal / dinerCount);
+
+        if (orderMode === 'solo') {
+            return {
+                amount: fullSessionTotal,
+                scopeLabel: 'Solo Diner Bill',
+                breakdownHtml: `Solo Orders Total: <strong>₹${fullSessionTotal}</strong>`
+            };
+        }
+        if (billScope === 'mine') {
+            return {
+                amount: myTotal,
+                scopeLabel: `${guestName}'s Items Only`,
+                breakdownHtml: `Items ordered by <strong>${guestName}</strong>: ${myItems.map(i => `${i.qty}x ${i.name} (₹${i.price * i.qty})`).join(', ') || 'None'}<br>Full Table Total: ₹${fullSessionTotal}`
+            };
+        }
+        if (billScope === 'equal') {
+            return {
+                amount: equalShare,
+                scopeLabel: `Equal Split (1 of ${dinerCount})`,
+                breakdownHtml: `Full Table Total ₹${fullSessionTotal} ÷ ${dinerCount} diners = <strong>₹${equalShare}</strong>`
+            };
+        }
+        return {
+            amount: fullSessionTotal,
+            scopeLabel: 'Full Shared Table Bill',
+            breakdownHtml: `Paying full table bill for ${dinerCount} diner(s): <strong>₹${fullSessionTotal}</strong>`
+        };
+    }
+
+    function openEndModal() {
+        const unpaidOrders = sessionOrders.filter(o => !o.billCleared && !(o.paymentStatus || "").startsWith("Verified Paid"));
+        if (!unpaidOrders || unpaidOrders.length === 0) {
+            return alert("All your orders are already cleared! Add new items and send an order to start a new bill.");
+        }
+        const calc = computeSettlementForDevice();
+        if (calc.amount <= 0) {
+            return alert("You have ₹0 in your selected bill scope! Switch to 'Full Table Bill' or 'Equal Split' if paying for others.");
+        }
+
+        document.getElementById('end-modal-scope-desc').textContent = `Table ${tableId} • ${calc.scopeLabel}`;
+        document.getElementById('end-modal-items-breakdown').innerHTML = calc.breakdownHtml;
+        document.getElementById('summary-total').textContent = calc.amount;
+        document.getElementById('end-modal').style.display = 'flex';
+    }
+
+    function submitBillSettlement() {
+        const calc = computeSettlementForDevice();
+        const finalPaymentMethod = document.getElementById('final-payment-method').value;
+
+        const unpaidOrders = sessionOrders.filter(o => !o.billCleared && !(o.paymentStatus || "").startsWith("Verified Paid"));
+        const orderIds = unpaidOrders.map(o => o.orderId);
+        socket.emit('request-bill-clearance', {
+            tableId,
+            sessionId: clientSessionId,
+            guestName,
+            deviceId,
+            finalPaymentMethod,
+            sessionTotal: calc.amount,
+            scopeLabel: calc.scopeLabel,
+            orderIds
+        });
+
+        document.getElementById('end-modal').style.display = 'none';
+        document.getElementById('exit-clearance-area').innerHTML = `
+            <div class="pending-verify-box">
+                <h3 style="margin:0 0 6px;">⏳ Waiting for Waiter Verification</h3>
+                <p style="margin:0; font-size:13px;">
+                    Submitted: <strong>₹${calc.amount} (${calc.scopeLabel})</strong> via ${finalPaymentMethod}.<br>
+                    Your Green Gate Pass will appear once the waiter acknowledges it.
+                </p>
+            </div>
+        `;
+    }
+
+    
+    socket.on("cart-lock-status", ({ locked, bill }) => {
+        isCartLocked = Boolean(locked);
+        const banner = document.getElementById("cart-lock-banner");
+        const sendBtn = document.getElementById("send-order-btn");
+        if (isCartLocked) {
+            banner.style.display = "block";
+            banner.innerHTML = `🔒 <strong>Cart Locked:</strong> Please clear the previous bill (${bill ? "₹" + bill.sessionTotal + " • #" + bill.billId : ""}) and wait for Waiter verification before adding new items to the cart.`;
+            if (sendBtn) {
+                sendBtn.disabled = true;
+                sendBtn.style.opacity = "0.5";
+                sendBtn.style.cursor = "not-allowed";
+            }
+        } else {
+            banner.style.display = "none";
+            if (sendBtn) {
+                sendBtn.disabled = false;
+                sendBtn.style.opacity = "1";
+                sendBtn.style.cursor = "pointer";
+            }
+        }
+        renderMenu();
+    });
+
+    socket.on("action-blocked", ({ reason }) => {
+        alert("🔒 " + reason);
+    });
+
+    socket.on('bill-verified-green-pass', (pass) => {
+        if (pass.deviceId === deviceId || (pass.sessionId === clientSessionId && pass.scopeLabel === 'Full Shared Table Bill')) {
+            billClearedState = true;
+            document.getElementById('green-pass-banner').innerHTML = `
+                <div class="green-pass-box">
+                    <div style="font-size:34px; margin-bottom:4px;">🟢</div>
+                    <h2 style="margin:0 0 4px;">GREEN EXIT PASS CLEARED</h2>
+                    <p style="margin:0 0 10px; font-size:13px; opacity:0.95;">
+                        Verified by Waiter • Watchman Notified at Gate
+                    </p>
+                    <div style="background:rgba(255,255,255,0.18); padding:10px; border-radius:10px; font-size:13px;">
+                        <strong>Table ${pass.table}</strong> • ${pass.guestName} (${pass.scopeLabel})<br>
+                        Paid: <strong>₹${pass.amountPaid}</strong> (${pass.paymentMethod})<br>
+                        Pass ID: <strong>${pass.passId}</strong> • ${pass.verifiedAt}
+                    </div>
+                    <div style="margin-top:10px; font-size:12px; opacity:0.9;">
+                        Need to order anything else? Just add a dish above—a fresh bill cycle will start automatically!
+                    </div>
+                    <button type="button" style="margin-top:10px; padding:9px 16px; border:none; border-radius:8px; background:white; color:#15803d; font-weight:bold; cursor:pointer;" onclick="finishAndReset()">Leave Table / Reset Session</button>
+                </div>
+            `;
+            document.getElementById('exit-clearance-area').innerHTML = '';
+            showToast('🟢 Bill Verified! Green Signal Sent to Watchman!');
+        }
+    });
+
+    
+    function openARModal(itemId) {
+        const item = menuData.find(m => m.id === itemId);
+        if (!item) return;
+        document.getElementById("ar-dish-title").textContent = "🥽 " + item.name + " (3D / AR)";
+        document.getElementById("ar-dish-desc").textContent = item.desc + " — ₹" + item.price;
+        const viewer = document.getElementById("dish-model-viewer");
+        viewer.setAttribute("src", item.arModel || "https://modelviewer.dev/shared-assets/models/Astronaut.glb");
+        viewer.setAttribute("poster", item.image || "");
+        if (item.arScale) viewer.setAttribute("scale", item.arScale);
+        document.getElementById("ar-modal").style.display = "flex";
+    }
+
+    function closeARModal() {
+        document.getElementById("ar-modal").style.display = "none";
+    }
+
+    function finishAndReset() {
+        sessionStorage.clear();
+        window.location.reload();
+    }
+</script>
+</body>
+</html>
