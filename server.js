@@ -16,6 +16,12 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+app.use("/models", express.static(path.join(__dirname, "public/models"), {
+    setHeaders: (res, filePath) => {
+        if (filePath.endsWith(".glb")) res.setHeader("Content-Type", "model/gltf-binary");
+        if (filePath.endsWith(".usdz")) res.setHeader("Content-Type", "model/vnd.usdz+zip");
+    }
+}));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => res.redirect('/qr.html'));
