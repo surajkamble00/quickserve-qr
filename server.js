@@ -172,23 +172,70 @@ app.get('/api/qr/:tableId', async (req, res) => {
 
 const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
-app.post('/api/ai-assistant', async (req, res) => {
+app.post("/api/ai-assistant", async (req, res) => {
     try {
-        if (!ai) throw new Error('No API key');
-        const { userPrompt, currentCart } = req.body;
-        const systemInstruction = `You are QuickServe AI, a friendly, concise smart waiter at a modern restaurant.
+        const { userPrompt, currentCart, chatHistory } = req.body;
+        const systemInstruction = `You are QuickServe AI, a warm, witty, emotionally intelligent restaurant waiter and dining concierge.
 Menu items: ${JSON.stringify(MENU)}
 Current cart: ${JSON.stringify(currentCart || [])}
-Rules:
-1. Recommend ONLY items from the provided menu with exact prices in ₹.
-2. Mention that guests can add custom dish alterations right below any dish.
-3. Keep answers under 60 words, punchy, and helpful.`;
 
+Your job:
+1. Have a natural back-and-forth conversation. Analyze the diner's mood, hunger level, and goal (e.g., very hungry / heavy meal, watching calories / light bite, just hanging out & having a good time, stressed & needs comfort food, craving spicy, celebrating).
+2. If the diner hasn't shared their mood or goal yet, warmly ask ONE quick question to find out (e.g., "Are you starving for a proper meal, keeping it light on calories, or just here to chill with good vibes?").
+3. Once you know their mood or goal, recommend 1–2 specific dishes ONLY from the provided menu with exact prices in ₹, briefly explaining why they match their vibe.
+4. Keep replies conversational, punchy, and under 65 words.`;
+
+        // Format prior conversation so the AI remembers the chat
+        const historyText = Array.isArray(chatHistory) && chatHistory.length > 0
+            ? chatHistory.slice(-6).map(m => `${m.role === "user" ? "Customer" : "Waiter"}: ${m.text}`).join("\n")
+            : "";
+
+        const fullPrompt = historyText
+            ? `Conversation so far:\n${historyText}\nCustomer: ${userPrompt || "Hi!"}\nWaiter:`
+            : `Customer: ${userPrompt || "Hi! Help me pick something based on my mood."}`;
+
+        // Option A: Use Groq (Free Tier) if GROQ_API_KEY is set
+        if (process.env.GROQ_API_KEY) {
+            const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: "llama-3.3-70b-versatile",
+                    messages: [
+                        { role: "system", content: systemInstruction },
+                        ...(Array.isArray(chatHistory) ? chatHistory.slice(-6).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text })) : []),
+                        { role: "user", content: userPrompt || "Hi! Help me pick something based on my mood." }
+                    ],
+                    max_tokens: 150,
+                    temperature: 0.7
+                })
+            });
+            const groqData = await groqRes.json();
+            const reply = groqData?.choices?.[0]?.message?.content;
+            if (reply) return res.json({ reply });
+            throw new Error(groqData?.error?.message || "Groq returned empty reply");
+        }
+
+        // Option B: Use Google Gemini
+        if (!ai) throw new Error("No GEMINI_API_KEY or GROQ_API_KEY configured");
         const response = await ai.models.generateContent({
-            model: 'gemini-3.5-flash-lite',
-            contents: userPrompt || "Suggest a great combo or pairing based on my cart!",
+            model: "gemini-2.5-flash",
+            contents: fullPrompt,
             config: { systemInstruction }
         });
+
+        res.json({ reply: response.text });
+    } catch (error) {
+        console.error("AI Agent Error:", error.message);
+        res.json({
+            reply: "I'd love to pick the right dish for you! Tell me your vibe right now — are you super hungry, keeping an eye on calories, or just chilling and spending good time?",
+            error: error.message
+        });
+    }
+});
 
         res.json({ reply: response.text });
     } catch (error) {

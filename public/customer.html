@@ -221,6 +221,13 @@
             <input type="text" id="ai-prompt" placeholder="e.g. Suggest a drink with my cart or spicy veg food...">
             <button type="button" class="ai-btn" onclick="askAI()">Ask</button>
         </div>
+        
+        <div id="mood-chips" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" onclick="sendMood('I am super hungry for a heavy meal')" style="border:1px solid #93c5fd; background:white; color:#1e40af; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🔥 Starving</button>
+            <button type="button" onclick="sendMood('I want something light to fit my calories')" style="border:1px solid #86efac; background:white; color:#166534; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🥗 Light / Calories</button>
+            <button type="button" onclick="sendMood('Just chilling and spending good time with friends')" style="border:1px solid #fcd34d; background:white; color:#92400e; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">🎉 Just Chilling</button>
+            <button type="button" onclick="sendMood('I had a long day and need comfort food')" style="border:1px solid #f9a8d4; background:white; color:#9d174d; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:bold; cursor:pointer;">😌 Comfort Mood</button>
+        </div>
         <div id="ai-reply" class="ai-reply">Hi! Add dishes with custom alterations right below each item, or ask me for meal pairings!</div>
     </div>
 
@@ -542,23 +549,37 @@
         }
     }
 
+        let aiChatHistory = [];
+
+    function sendMood(text) {
+        document.getElementById("ai-prompt").value = text;
+        askAI();
+    }
+
     async function askAI() {
-        const input = document.getElementById('ai-prompt');
-        const replyBox = document.getElementById('ai-reply');
-        const promptText = input.value.trim() || "Recommend something to pair with our current cart!";
-        replyBox.textContent = "🤖 Thinking...";
-        input.value = '';
+        const input = document.getElementById("ai-prompt");
+        const replyBox = document.getElementById("ai-reply");
+        const promptText = input.value.trim() || "Hi! Help me pick food based on my mood.";
+        replyBox.textContent = "🤖 Reading your mood...";
+        input.value = "";
 
         try {
-            const res = await fetch('/api/ai-assistant', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userPrompt: promptText, currentCart: getActiveCart() })
+            const res = await fetch("/api/ai-assistant", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    userPrompt: promptText,
+                    currentCart: getActiveCart(),
+                    chatHistory: aiChatHistory
+                })
             });
             const data = await res.json();
-            replyBox.textContent = "🤖 " + data.reply;
+            const reply = data.reply || "Tell me your mood — starving, watching calories, or just chilling?";
+            aiChatHistory.push({ role: "user", text: promptText });
+            aiChatHistory.push({ role: "assistant", text: reply });
+            replyBox.textContent = "🤖 " + reply;
         } catch (err) {
-            replyBox.textContent = "🤖 Chef's Tip: Try Paneer Tikka Pizza (₹299) with Mango Mint Mojito (₹119)!";
+            replyBox.textContent = "🤖 Are you super hungry, keeping it light, or just here to chill? Tell me and I will pick the best dish for you!";
         }
     }
 
